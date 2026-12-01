@@ -1,0 +1,20 @@
+{
+  "watch_dir": "WATCH_DIR",
+  "sent_dir": "Sent",
+  "problem_dir": "Problem",
+  "review_dir": "Review",
+  "browser": {
+    "name": "Google Chrome",
+    "profile_dir": "browser_profile",
+    "headless": false,
+    "chrome_executable": ""
+  },
+  "sending": {
+    "gap_seconds": 30,
+    "same_pdf_gap_seconds": 5,
+    "max_retries": 1,
+    "require_manual_review_for_multiple_numbers": false
+  },
+  "own_numbers": [],
+  "message_template": "Dear Sir/Madam, please find your document attached."
+}
