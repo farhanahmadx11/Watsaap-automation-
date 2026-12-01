@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+.env
+
+# Build outputs
+build/
+dist/
+*.spec
+installer_output/
+*.egg-info/
+
+# Local application data and private WhatsApp session
+data/*
+!data/.gitkeep
+logs/*
+!logs/.gitkeep
+WATCH_DIR/*
+!WATCH_DIR/.gitkeep
+Sent/*
+!Sent/.gitkeep
+Problem/*
+!Problem/.gitkeep
+Review/*
+!Review/.gitkeep
+browser_profile/*
+!browser_profile/.gitkeep
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
