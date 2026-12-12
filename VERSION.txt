@@ -1,4 +1,4 @@
 WhatsApp Automation
-Version: 0.7.1
-Phase: 7.1 - Windows CI build preparation
-Status: Windows build and physical validation still pending
+Version: 0.7.2
+Phase: 7.2 - WhatsApp Web send-click correction
+Status: Automated build and live WhatsApp validation pending
