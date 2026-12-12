@@ -15,7 +15,7 @@ if errorlevel 1 (
 ISCC.exe packaging\WhatsAppAutomation.iss
 if errorlevel 1 goto :error
 
-if not exist "installer_output\WhatsAppAutomation_Setup_v0.7.1.exe" (
+if not exist "installer_output\WhatsAppAutomation_Setup_v0.7.2.exe" (
   echo ERROR: Installer output was not produced.
   exit /b 3
 )
@@ -23,7 +23,7 @@ if not exist "installer_output\WhatsAppAutomation_Setup_v0.7.1.exe" (
 echo.
 echo BUILD COMPLETE. This is not a substitute for clean-machine physical testing.
 echo App folder: dist\WhatsAppAutomation\
-echo Installer: installer_output\WhatsAppAutomation_Setup_v0.7.1.exe
+echo Installer: installer_output\WhatsAppAutomation_Setup_v0.7.2.exe
 exit /b 0
 
 :error
