@@ -78,6 +78,30 @@ class WhatsAppSender:
         digits = re.sub(r"\D", "", text or "")
         return bool(digits and (digits.endswith(recipient[-10:]) or recipient[-10:] in digits))
 
+    def _visible_send_button(self):
+        """Find WhatsApp's attachment-preview Send control across current UI variants."""
+        selectors = [
+            '[data-testid="send"]',
+            'button[aria-label="Send"]',
+            'button[aria-label*="Send"]',
+            'div[role="button"][aria-label="Send"]',
+            'button:has([data-icon="send"])',
+            'div[role="button"]:has([data-icon="send"])',
+            '[data-icon="send"]',
+        ]
+        for selector in selectors:
+            try:
+                loc = self.page.locator(selector)
+                for i in range(loc.count() - 1, -1, -1):
+                    candidate = loc.nth(i)
+                    if selector == '[data-icon="send"]':
+                        candidate = candidate.locator("xpath=..")
+                    if candidate.is_visible() and candidate.is_enabled():
+                        return candidate
+            except Exception:
+                continue
+        return None
+
     def send_pdf(self, recipient: str, pdf_path: Path, message: str = "") -> SendResult:
         recipient = re.sub(r"\D", "", recipient)
         if len(recipient) == 10 and recipient[0] in "6789":
@@ -89,24 +113,28 @@ class WhatsAppSender:
             return SendResult("PROBLEM", "PDF file missing or invalid.", recipient)
         if not self._authenticated():
             return SendResult("NEEDS_REVIEW", "WhatsApp Web login not verified. QR scan/login required.", recipient)
+        stage = "opening recipient chat"
         try:
             self.page.goto(f"https://web.whatsapp.com/send/?phone={recipient}", wait_until="domcontentloaded")
             self.page.wait_for_timeout(3500)
             # Chat composer must exist before interpreting the header.
             composer = self.page.locator('[data-testid="conversation-compose-box-input"], footer [contenteditable="true"]').last
             composer.wait_for(state="visible", timeout=self.timeout_ms)
+            stage = "verifying recipient chat"
             title = self._header_title()
             if not title:
                 return SendResult("NEEDS_REVIEW", "Chat header identity could not be verified; no file sent.", recipient)
             if self._looks_like_number(title, recipient):
                 return SendResult("PROBLEM", "Party Number Not Saved", recipient)
             # A visible, non-number contact title is the conservative UI signal for a saved contact.
+            stage = "preparing PDF attachment"
             outgoing = self.page.locator('[data-testid="msg-container"], .message-out')
             before_outgoing_count = outgoing.count()
             file_inputs = self.page.locator('input[type="file"]')
             if file_inputs.count() == 0:
                 return SendResult("NEEDS_REVIEW", "WhatsApp attachment control not found; no file sent.", recipient)
             file_inputs.last.set_input_files(str(pdf_path.resolve()))
+            stage = "waiting for attachment preview and Send control"
             self.page.wait_for_timeout(1800)
             caption_note = ""
             if message:
@@ -124,19 +152,29 @@ class WhatsAppSender:
                         caption_note = " Caption skipped because WhatsApp did not expose a recognized caption field."
                 except Exception:
                     caption_note = " Caption skipped because its editor was unavailable."
-            send_button = self.page.locator(
-                '[data-testid="send"], '
-                'button[aria-label*="Send"], '
-                'button[aria-label*="send"], '
-                'button[title*="Send"], '
-                'button[title*="send"]'
-            ).last
-            send_button.wait_for(state="visible", timeout=self.timeout_ms)
-            if not send_button.is_enabled():
-                return SendResult("NEEDS_REVIEW", "WhatsApp Send button is visible but disabled; PDF was not sent.", recipient)
-            send_button.click()
+            send_button = None
+            deadline = time.monotonic() + min(20, self.timeout_ms / 1000)
+            while time.monotonic() < deadline:
+                send_button = self._visible_send_button()
+                if send_button is not None:
+                    break
+                self.page.wait_for_timeout(400)
+            if send_button is None:
+                try:
+                    self.page.screenshot(path=str(self.profile_dir / "send_preview_debug.png"), full_page=True)
+                except Exception:
+                    pass
+                return SendResult(
+                    "NEEDS_REVIEW",
+                    "PDF preview opened, but WhatsApp Send control was not found/enabled. No send click was made; diagnostic screenshot saved in browser profile.",
+                    recipient
+                )
+            stage = "clicking WhatsApp Send control"
+            send_button.scroll_into_view_if_needed(timeout=5000)
+            send_button.click(timeout=10000)
             # A click is only an attempt. Wait for a new outgoing bubble before marking SENT.
-            deadline = time.monotonic() + 15
+            stage = "confirming outgoing PDF message"
+            deadline = time.monotonic() + 25
             confirmed = False
             while time.monotonic() < deadline:
                 try:
@@ -152,7 +190,7 @@ class WhatsAppSender:
         except Exception as exc:
             # If upload/send may have started, classify as UNKNOWN to prevent duplicates.
             text = str(exc).splitlines()[0][:240]
-            return SendResult("UNKNOWN", f"WhatsApp state uncertain; automatic retry blocked. {text}", recipient)
+            return SendResult("UNKNOWN", f"WhatsApp state uncertain during {stage}; automatic retry blocked. {text}", recipient)
 
     def close(self):
         try:
