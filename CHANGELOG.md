@@ -50,3 +50,9 @@
 - Added a Windows 2022 GitHub Actions workflow to run tests, build the x64 PyInstaller app, compile the Inno Setup installer, and publish build artifacts.
 - Added a single Windows release build script for EXE folder + installer creation.
 - Added an explicit Windows build/physical test status report to separate verified Linux checks from unexecuted Windows/live WhatsApp checks.
+
+
+## v0.7.2 — WhatsApp Web send-click correction
+- Corrected attachment-preview Send activation: resolve the nearest real HTML button / role=button and invoke its native click event instead of timing out on a nested icon/wrapper.
+- Preserve fail-closed behavior and require an outgoing-message confirmation before marking a recipient SENT.
+- Bumped Windows installer version to 0.7.2; live WhatsApp delivery still requires physical verification.
