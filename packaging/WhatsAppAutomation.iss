@@ -1,5 +1,5 @@
 #define MyAppName "WhatsApp Automation"
-#define MyAppVersion "0.7.1"
+#define MyAppVersion "0.7.2"
 #define MyAppPublisher "WhatsApp Automation"
 #define MyAppExeName "WhatsAppAutomation.exe"
 
