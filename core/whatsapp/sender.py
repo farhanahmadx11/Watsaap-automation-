@@ -108,21 +108,47 @@ class WhatsAppSender:
                 return SendResult("NEEDS_REVIEW", "WhatsApp attachment control not found; no file sent.", recipient)
             file_inputs.last.set_input_files(str(pdf_path.resolve()))
             self.page.wait_for_timeout(1800)
+            caption_note = ""
             if message:
-                caption = self.page.locator('[data-testid="media-caption-input-container"] [contenteditable="true"], [data-testid="caption-input"]')
-                if caption.count() > 0:
-                    caption.last.fill(message)
-                else:
-                    return SendResult("NEEDS_REVIEW", "Attachment caption field was not identified; no send button clicked.", recipient)
-            send_button = self.page.locator('[data-testid="send"], button[aria-label*="Send"], button[aria-label*="send"]').last
+                # Caption is optional. WhatsApp Web changes this editor's DOM frequently.
+                # A missing caption editor must never block sending the attached PDF.
+                caption = self.page.locator(
+                    '[data-testid="media-caption-input-container"] [contenteditable="true"], '
+                    '[data-testid="caption-input"], '
+                    'div[contenteditable="true"][data-tab]'
+                ).last
+                try:
+                    if caption.count() > 0 and caption.is_visible():
+                        caption.fill(message, timeout=3000)
+                    else:
+                        caption_note = " Caption skipped because WhatsApp did not expose a recognized caption field."
+                except Exception:
+                    caption_note = " Caption skipped because its editor was unavailable."
+            send_button = self.page.locator(
+                '[data-testid="send"], '
+                'button[aria-label*="Send"], '
+                'button[aria-label*="send"], '
+                'button[title*="Send"], '
+                'button[title*="send"]'
+            ).last
             send_button.wait_for(state="visible", timeout=self.timeout_ms)
+            if not send_button.is_enabled():
+                return SendResult("NEEDS_REVIEW", "WhatsApp Send button is visible but disabled; PDF was not sent.", recipient)
             send_button.click()
-            # Wait for upload/send UI to settle. A DOM click alone is not proof of delivery.
-            self.page.wait_for_timeout(5000)
-            # Confirm an outgoing message/file bubble appeared after the click.
-            if outgoing.count() > before_outgoing_count:
-                return SendResult("SENT", "WhatsApp Web displayed an outgoing message after attachment send.", recipient)
-            return SendResult("UNKNOWN", "Send was attempted but WhatsApp did not expose a reliable confirmation. Do not retry automatically.", recipient)
+            # A click is only an attempt. Wait for a new outgoing bubble before marking SENT.
+            deadline = time.monotonic() + 15
+            confirmed = False
+            while time.monotonic() < deadline:
+                try:
+                    if outgoing.count() > before_outgoing_count:
+                        confirmed = True
+                        break
+                except Exception:
+                    pass
+                self.page.wait_for_timeout(500)
+            if confirmed:
+                return SendResult("SENT", "WhatsApp Web displayed a new outgoing message after attachment send." + caption_note, recipient)
+            return SendResult("UNKNOWN", "Send was attempted but WhatsApp did not expose a reliable outgoing-message confirmation. Do not retry automatically." + caption_note, recipient)
         except Exception as exc:
             # If upload/send may have started, classify as UNKNOWN to prevent duplicates.
             text = str(exc).splitlines()[0][:240]
