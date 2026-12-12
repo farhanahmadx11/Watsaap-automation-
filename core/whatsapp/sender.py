@@ -170,8 +170,21 @@ class WhatsAppSender:
                     recipient
                 )
             stage = "clicking WhatsApp Send control"
-            send_button.scroll_into_view_if_needed(timeout=5000)
-            send_button.click(timeout=10000)
+            # WhatsApp's attachment preview sometimes leaves a visible Send icon
+            # inside a non-clickable wrapper. Playwright's pointer action then times
+            # out waiting for that wrapper to receive pointer events. Resolve the
+            # nearest real button/role=button and invoke its native click event.
+            clicked = send_button.evaluate(
+                "(el) => { const target = el.closest('button,[role=button]') || el; "
+                "if (!target || !target.isConnected) return false; "
+                "target.click(); return true; }"
+            )
+            if not clicked:
+                return SendResult(
+                    "NEEDS_REVIEW",
+                    "WhatsApp Send control disappeared before click; PDF was not sent.",
+                    recipient
+                )
             # A click is only an attempt. Wait for a new outgoing bubble before marking SENT.
             stage = "confirming outgoing PDF message"
             deadline = time.monotonic() + 25
